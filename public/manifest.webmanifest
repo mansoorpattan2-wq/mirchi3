@@ -1,0 +1,13 @@
+{
+  "name": "MirchiRakshak AI — Smart Chili Farming",
+  "short_name": "MirchiRakshak",
+  "description": "Offline-ready AI chilli disease detection, cold storage directory, mandi prices & voice assistant.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf9",
+  "theme_color": "#14532d",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/mirchi-icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
