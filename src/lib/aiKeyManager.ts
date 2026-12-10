@@ -20,7 +20,7 @@ export interface KeyUsageStats {
 }
 
 const AI_KEYS_STORAGE_KEY = "mr_ai_provider_keys_v1";
-const SCAN_CACHE_STORAGE_KEY = "mr_scan_result_cache_v1";
+const SCAN_CACHE_STORAGE_KEY = "mr_scan_result_cache_v2";
 const USAGE_STATS_KEY = "mr_ai_usage_stats_v1";
 
 const DEFAULT_CONFIG: UserAiKeyConfig = {

@@ -4,7 +4,7 @@
  * directly in the browser via ONNX Runtime Web and governs the 3-tier abstention policy.
  */
 
-import * as ort from "onnxruntime-web";
+import * as ort from "onnxruntime-web/wasm";
 
 export const PAPER_CLASS_TO_DISEASE_ID: Record<string, string> = {
   Bacterial_Spot: "bacterial_spot",
@@ -61,18 +61,27 @@ export async function loadEvidentialOnnxModel(): Promise<{
     sessionPromise = (async () => {
       try {
         // Use locally bundled WASM runtime in /ort/ so inference works 100% offline
-        ort.env.wasm.wasmPaths = "/ort/";
+        ort.env.wasm.wasmPaths = {
+          wasm: "/ort/ort-wasm-simd-threaded.wasm",
+          mjs: "/ort/ort-wasm-simd-threaded.mjs",
+        };
         ort.env.wasm.numThreads = 1;
-        const [metaRes, session] = await Promise.all([
+        ort.env.wasm.simd = true;
+        ort.env.wasm.proxy = false;
+        const [metaRes, modelBuf] = await Promise.all([
           fetch(META_PATH).then((r) => {
             if (!r.ok) throw new Error(`Metadata HTTP ${r.status}`);
             return r.json() as Promise<EvidentialMetadata>;
           }),
-          ort.InferenceSession.create(MODEL_PATH, {
-            executionProviders: ["wasm"],
-            graphOptimizationLevel: "all",
+          fetch(MODEL_PATH).then((r) => {
+            if (!r.ok) throw new Error(`Model HTTP ${r.status}`);
+            return r.arrayBuffer();
           }),
         ]);
+        const session = await ort.InferenceSession.create(new Uint8Array(modelBuf), {
+          executionProviders: ["wasm"],
+          graphOptimizationLevel: "all",
+        });
         return { session, meta: metaRes };
       } catch (err) {
         console.warn("[MirchiRakshak] Evidential INT8 ONNX model unavailable:", err);

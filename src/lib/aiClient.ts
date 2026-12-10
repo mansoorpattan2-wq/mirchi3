@@ -435,8 +435,43 @@ export async function runSmartScan({
     return res;
   };
 
-  // Stage 3A: Offline Mode or Offline-Only Toggle -> Evidential INT8 MobileNetV3-Small first!
-  if (!isOnline || keyConfig.offlineOnlyMode) {
+  const hasUserCloudKeys =
+    keyConfig.geminiKeys.length +
+      keyConfig.openaiKeys.length +
+      keyConfig.groqKeys.length +
+      keyConfig.openrouterKeys.length >
+    0;
+
+  // Reject unmistakable non-leaf uploads (human face/hand, blue/purple UI screenshot, non-foliage scene)
+  const definitelyNonLeaf =
+    signature.classificationType === "not_a_leaf" ||
+    (imageStats.skinRatio >= 0.16 && imageStats.greenRatio + imageStats.yellowRatio < 0.15) ||
+    imageStats.nonPlantColorRatio >= 0.18;
+
+  // Stage 3A: Offline Mode, Offline-Only Toggle, or No User Cloud API Keys ->
+  // Use our paper's calibrated 97.87%-accurate Evidential INT8 MobileNetV3-Small on-device model directly!
+  if (!isOnline || keyConfig.offlineOnlyMode || !hasUserCloudKeys) {
+    if (definitelyNonLeaf) {
+      const nonChili = analyzeImageOffline(compressedImage, language, imageStats, undefined);
+      nonChili.quality_gate = {
+        passed: qualityGate.passed,
+        sharpness: qualityGate.sharpness,
+        meanLuminance: qualityGate.meanLuminance,
+        issue: qualityGate.issue,
+      };
+      recordUsageStat("offline", nonChili.model_used);
+      return finalizeAndQueue(nonChili);
+    }
+
+    if (
+      evidentialResult &&
+      (evidentialResult.tier === 1 || signature.isChiliLeaf || evidentialResult.top1.probability >= 0.45)
+    ) {
+      const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
+      recordUsageStat("offline", evOut.model_used);
+      return finalizeAndQueue(evOut);
+    }
+
     if (!signature.isChiliLeaf) {
       const nonChili = analyzeImageOffline(compressedImage, language, imageStats, undefined);
       nonChili.quality_gate = {
@@ -449,12 +484,6 @@ export async function runSmartScan({
       return finalizeAndQueue(nonChili);
     }
 
-    if (evidentialResult) {
-      const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
-      recordUsageStat("offline", evOut.model_used);
-      return finalizeAndQueue(evOut);
-    }
-
     const offlineResult = analyzeImageOffline(
       compressedImage,
       language,
@@ -463,10 +492,10 @@ export async function runSmartScan({
       tfjsConfidence,
     );
     recordUsageStat("offline", offlineResult.model_used);
-    return finalizeAndQueue(offlineResult);
+    return offlineResult; // Do not poison persistent cache with heuristic fallback when ONNX is unavailable
   }
 
-  // Stage 3B: Online Cloud Vision (Gemini / ChatGPT / Groq / OpenRouter) + attach Evidential metrics if chili leaf
+  // Stage 3B: Online Cloud Vision (user supplied API keys) + Evidential INT8 guard
   try {
     const res = await analyzeServerFn({
       data: {
@@ -485,9 +514,9 @@ export async function runSmartScan({
       },
     });
 
-    // If online server fell back to offline heuristic because no cloud API keys are set,
-    // upgrade to our paper's INT8 Evidential MobileNetV3-Small + SE inference when valid chili foliage!
-    if (res.analysis_source?.startsWith("offline") && signature.isChiliLeaf && evidentialResult) {
+    // If online server fell back to offline heuristic because cloud keys failed/exhausted,
+    // upgrade to our paper's INT8 Evidential MobileNetV3-Small + SE inference!
+    if (res.analysis_source?.startsWith("offline") && !definitelyNonLeaf && evidentialResult) {
       const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
       recordUsageStat("offline", evOut.model_used);
       return finalizeAndQueue(evOut);
@@ -505,7 +534,7 @@ export async function runSmartScan({
     return finalizeAndQueue(res);
   } catch (err) {
     console.warn("[MirchiRakshak] Falling back to offline Evidential INT8 AI:", err);
-    if (signature.isChiliLeaf && evidentialResult) {
+    if (!definitelyNonLeaf && evidentialResult) {
       const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
       recordUsageStat("offline", evOut.model_used);
       return finalizeAndQueue(evOut);
@@ -518,7 +547,7 @@ export async function runSmartScan({
       tfjsConfidence,
     );
     recordUsageStat("offline", offlineResult.model_used);
-    return finalizeAndQueue(offlineResult);
+    return offlineResult;
   }
 }
 

@@ -725,22 +725,38 @@ function ResultCard({
   return (
     <div
       className={cn(
-        "rounded-3xl p-5 ring-1 shadow-sm animate-rise space-y-4",
-        healthy ? "bg-leaf-50 ring-leaf-200" : "bg-white ring-black/5",
+        "rounded-3xl p-5 shadow-md animate-rise space-y-4",
+        healthy
+          ? "bg-leaf-50 ring-1 ring-leaf-200"
+          : "bg-gradient-to-br from-red-50 via-rose-50 to-amber-50/70 ring-2 ring-red-400",
       )}
     >
+      {!healthy && (
+        <div className="rounded-2xl bg-red-600 text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="size-2.5 rounded-full bg-white animate-ping shrink-0" />
+            <span className="text-[11px] font-extrabold uppercase tracking-wider truncate">
+              Danger · Crop Disease Alert
+            </span>
+          </div>
+          <span className="text-[10px] font-extrabold uppercase bg-white/20 px-2 py-0.5 rounded-full shrink-0">
+            {result.risk_level || result.severity} Risk
+          </span>
+        </div>
+      )}
+
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             {healthy ? (
               <CheckCircle2 className="size-4 text-leaf-600" />
             ) : (
-              <AlertTriangle className="size-4 text-chili-600" />
+              <ShieldAlert className="size-4 text-red-600" />
             )}
             <span
               className={cn(
                 "text-[10px] font-bold uppercase tracking-widest",
-                healthy ? "text-leaf-700" : "text-chili-600",
+                healthy ? "text-leaf-700" : "text-red-700",
               )}
             >
               {result.evidential_tier === 2
@@ -750,8 +766,12 @@ function ResultCard({
                   : t("tier1Confident")}
             </span>
           </div>
-          <h2 className="text-xl font-bold text-stone-900 leading-snug">{result.disease}</h2>
-          <p className="text-xs text-stone-600 mt-1">{result.affected_area}</p>
+          <h2 className={cn("text-xl font-bold leading-snug", healthy ? "text-stone-900" : "text-red-950")}>
+            {result.disease}
+          </h2>
+          <p className={cn("text-xs mt-1", healthy ? "text-stone-600" : "text-red-900/80 font-medium")}>
+            {result.affected_area}
+          </p>
         </div>
 
         <button
@@ -794,39 +814,22 @@ function ResultCard({
         />
       </div>
 
-      {/* 4-Tier Hierarchical IPM Advisory (Paper Section 3.5) */}
-      {result.ipm_tiers && (
-        <div className="rounded-2xl bg-emerald-50/70 p-4 ring-1 ring-emerald-200 space-y-2.5">
-          <p className="text-[10px] font-extrabold text-emerald-900 uppercase tracking-widest flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5 text-emerald-700" />
-            4-Tier Verified IPM Decision Support
-          </p>
-          <div className="space-y-2 text-xs">
-            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
-              <p className="font-bold text-emerald-900">{t("culturalControl")}</p>
-              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.cultural}</p>
-            </div>
-            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
-              <p className="font-bold text-emerald-900">{t("biologicalControl")}</p>
-              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.biological}</p>
-            </div>
-            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
-              <p className="font-bold text-amber-900">{t("chemicalControl")}</p>
-              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.chemical}</p>
-            </div>
-            <div className="bg-amber-50 rounded-xl p-2.5 border border-amber-200">
-              <p className="font-bold text-amber-950">{t("ppeCompliance")}</p>
-              <p className="text-amber-900 mt-0.5">{result.ipm_tiers.safety_phi}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="rounded-2xl bg-earth-50 p-4 ring-1 ring-black/5">
-        <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-2">
-          {healthy ? "Preventive Care & Nutrition Suggestions" : t("treatment")}
+      <div
+        className={cn(
+          "rounded-2xl p-4 ring-1",
+          healthy ? "bg-earth-50 ring-black/5" : "bg-white ring-red-200",
+        )}
+      >
+        <p
+          className={cn(
+            "text-[10px] font-extrabold uppercase tracking-widest mb-2 flex items-center gap-1.5",
+            healthy ? "text-emerald-800" : "text-red-700",
+          )}
+        >
+          {healthy ? <CheckCircle2 className="size-3.5" /> : <AlertTriangle className="size-3.5" />}
+          {healthy ? "Preventive Care & Nutrition Suggestions" : `What To Do Now · ${t("treatment")}`}
         </p>
-        <p className="text-sm text-stone-700 leading-relaxed mb-3 font-medium">
+        <p className="text-sm text-stone-800 leading-relaxed mb-3 font-medium">
           {result.recommendation}
         </p>
         <ol className="space-y-2.5">
@@ -835,7 +838,7 @@ function ResultCard({
               <span
                 className={cn(
                   "size-5 rounded-full text-white text-[11px] font-bold grid place-items-center shrink-0 mt-0.5",
-                  healthy ? "bg-emerald-700" : "bg-chili-600",
+                  healthy ? "bg-emerald-700" : "bg-red-600",
                 )}
               >
                 {i + 1}
@@ -848,6 +851,41 @@ function ResultCard({
           ))}
         </ol>
       </div>
+
+      {/* 4-Tier Hierarchical IPM & Spread Prevention Advisory (Paper Section 3.5) */}
+      {result.ipm_tiers && (
+        <div
+          className={cn(
+            "rounded-2xl p-4 ring-1 space-y-2.5",
+            healthy ? "bg-emerald-50/70 ring-emerald-200" : "bg-amber-50/90 ring-amber-300",
+          )}
+        >
+          <p className="text-[10px] font-extrabold text-amber-950 uppercase tracking-widest flex items-center gap-1.5">
+            <ShieldCheck className="size-3.5 text-emerald-700" />
+            {healthy
+              ? "4-Tier Preventive Protection Protocol"
+              : "Prevention, Spread Control & 4-Tier IPM"}
+          </p>
+          <div className="space-y-2 text-xs">
+            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
+              <p className="font-bold text-emerald-900">{t("culturalControl")} (Prevention)</p>
+              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.cultural}</p>
+            </div>
+            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
+              <p className="font-bold text-emerald-900">{t("biologicalControl")}</p>
+              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.biological}</p>
+            </div>
+            <div className="bg-white rounded-xl p-2.5 border border-amber-200">
+              <p className="font-bold text-red-900">{t("chemicalControl")}</p>
+              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.chemical}</p>
+            </div>
+            <div className="bg-amber-100/70 rounded-xl p-2.5 border border-amber-300">
+              <p className="font-bold text-amber-950">{t("ppeCompliance")}</p>
+              <p className="text-amber-950 mt-0.5">{result.ipm_tiers.safety_phi}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {!healthy && (
         <Link
