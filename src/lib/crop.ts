@@ -151,7 +151,7 @@ export function saveCropProfile(data: CropProfileData): void {
 export function calculateHarvest(
   plantationDateStr: string,
   stage: CropStage = "flowering",
-  lang: "en" | "te" | "hi" = "en"
+  lang: string = "en"
 ): {
   daysSincePlantation: number;
   daysToHarvest: number;

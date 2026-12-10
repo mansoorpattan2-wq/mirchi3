@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export type Lang = "en" | "hi" | "te";
+export type Lang = "en" | "hi" | "te" | "mr" | "pa";
 
 const dict = {
   en: {
@@ -272,6 +272,17 @@ const dict = {
     speakResult: "Listen",
     offlineActive: "Offline Field AI",
     onlineActive: "Cloud + Offline AI",
+    qualityGateFailed: "Quality Gate: Retake Photo",
+    tier1Confident: "Tier 1 · Confident Diagnosis",
+    tier2Ambiguous: "Tier 2 · Top-2 Differential (Moderate Uncertainty)",
+    tier3Abstained: "Tier 3 · Safe Abstention & Extension Escalation",
+    epistemicUncertainty: "Epistemic Uncertainty (u)",
+    dirichletStrength: "Dirichlet Strength (S)",
+    culturalControl: "1. Cultural & Preventive Measures",
+    biologicalControl: "2. Biological & Organic Controls",
+    chemicalControl: "3. Targeted Chemical Management",
+    ppeCompliance: "4. Safety, PPE & Pre-Harvest Interval (PHI)",
+    extensionEscalation: "Escalation Packet Queued for District Agri Officer",
   },
   hi: {
     greeting: "नमस्ते",
@@ -542,6 +553,17 @@ const dict = {
     speakResult: "सुनें",
     offlineActive: "ऑफ़लाइन फ़ील्ड AI",
     onlineActive: "क्लाउड + ऑफ़लाइन AI",
+    qualityGateFailed: "गुणवत्ता जांच: फ़ोटो दोबारा लें",
+    tier1Confident: "टियर 1 · उच्च विश्वास निदान",
+    tier2Ambiguous: "टियर 2 · शीर्ष-2 संभावित रोग (मध्यम अनिश्चितता)",
+    tier3Abstained: "टियर 3 · सुरक्षित विराम एवं कृषि अधिकारी को भेजें",
+    epistemicUncertainty: "मॉडल अनिश्चितता (u)",
+    dirichletStrength: "डिरिचलेट शक्ति (S)",
+    culturalControl: "1. कृषि एवं निवारक उपाय",
+    biologicalControl: "2. जैविक एवं देसी उपचार",
+    chemicalControl: "3. लक्षित रासायनिक प्रबंधन",
+    ppeCompliance: "4. सुरक्षा, PPE और कटाई पूर्व प्रतीक्षा (PHI)",
+    extensionEscalation: "जिला कृषि अधिकारी के लिए एस्केलेशन पैकेट सहेजा गया",
   },
   te: {
     greeting: "నమస్కారం",
@@ -812,6 +834,83 @@ const dict = {
     speakResult: "వినండి",
     offlineActive: "ఆఫ్‌లైన్ ఫీల్డ్ AI",
     onlineActive: "క్లౌడ్ + ఆఫ్‌లైన్ AI",
+    qualityGateFailed: "నాణ్యత తనిఖీ: ఫోటో మళ్ళీ తీయండి",
+    tier1Confident: "టైర్ 1 · ఖచ్చితమైన నిర్ధారణ",
+    tier2Ambiguous: "టైర్ 2 · టాప్-2 సంభావ్య వ్యాధులు (మధ్యస్థ అనిశ్చితి)",
+    tier3Abstained: "టైర్ 3 · సురక్షిత విరామం & వ్యవసాయ అధికారి సూచన",
+    epistemicUncertainty: "అనిశ్చితి విలువ (u)",
+    dirichletStrength: "డిరిచ్లెట్ బలం (S)",
+    culturalControl: "1. సాగు & నివారణ చర్యలు",
+    biologicalControl: "2. జీవ & సేంద్రీయ నియంత్రణ",
+    chemicalControl: "3. రసాయన నిర్వహణ",
+    ppeCompliance: "4. భద్రత (PPE) & కోతకు ముందు విరామం (PHI)",
+    extensionEscalation: "జిల్లా వ్యవసాయ అధికారికి పంపడానికి ప్యాకెట్ సేవ్ చేయబడింది",
+  },
+  mr: {
+    greeting: "नमस्कार",
+    appName: "Mirchi Rakshak",
+    dashboard: "होम",
+    scan: "स्कॅन",
+    weather: "हवामान",
+    marketplace: "बाजारभाव",
+    chat: "सहाय्यक",
+    profile: "प्रोफाइल",
+    history: "इतिहास",
+    scanCrop: "पिकाचे पान स्कॅन करा",
+    scanCropSub: "ऑफलाइन AI निदान व अनिश्चितता तपासणी",
+    healthy: "निरोगी",
+    actionRequired: "उपचार आवश्यक",
+    treatment: "४-स्तरीय IPM उपचार योजना",
+    offlineActive: "ऑफलाइन फील्ड AI",
+    onlineActive: "क्लाउड + ऑफलाइन AI",
+    coldStorage: "कोल्ड स्टोरेज",
+    farmerTools: "शेतकरी साधने",
+    qualityGateFailed: "फोटो गुणवत्ता तपासणी: पुन्हा फोटो काढा",
+    tier1Confident: "टियर 1 · खात्रीशीर निदान",
+    tier2Ambiguous: "टियर 2 · संभाव्य २ रोग (मध्यम अनिश्चितता)",
+    tier3Abstained: "टियर 3 · सुरक्षित थांबा व कृषी अधिकाऱ्याकडे पाठवा",
+    epistemicUncertainty: "अनिश्चितता (u)",
+    dirichletStrength: "डिरिचलेट शक्ती (S)",
+    culturalControl: "१. मशागत व प्रतिबंधात्मक उपाय",
+    biologicalControl: "२. जैविक व सेंद्रिय नियंत्रण",
+    chemicalControl: "३. अचूक रासायनिक व्यवस्थापन",
+    ppeCompliance: "४. सुरक्षा (PPE) व काढणीपूर्वी प्रतीक्षा (PHI)",
+    extensionEscalation: "जिल्हा कृषी अधिकाऱ्यासाठी रिपोर्ट जतन केला",
+    healthyGoodBadge: "निरोगी मिरची पान — उत्तम!",
+    speakResult: "ऐका",
+  },
+  pa: {
+    greeting: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ",
+    appName: "Mirchi Rakshak",
+    dashboard: "ਹੋਮ",
+    scan: "ਸਕੈਨ",
+    weather: "ਮੌਸਮ",
+    marketplace: "ਮੰਡੀ ਭਾਅ",
+    chat: "ਸਹਾਇਕ",
+    profile: "ਪ੍ਰੋਫਾਈਲ",
+    history: "ਇਤਿਹਾਸ",
+    scanCrop: "ਫਸਲ ਦਾ ਪੱਤਾ ਸਕੈਨ ਕਰੋ",
+    scanCropSub: "ਆਫਲਾਈਨ AI ਜਾਂਚ ਅਤੇ ਭਰੋਸੇਯੋਗ ਸਲਾਹ",
+    healthy: "ਤੰਦਰੁਸਤ",
+    actionRequired: "ਇਲਾਜ ਜ਼ਰੂਰੀ",
+    treatment: "4-ਪੱਧਰੀ IPM ਇਲਾਜ ਯੋਜਨਾ",
+    offlineActive: "ਆਫਲਾਈਨ ਫੀਲਡ AI",
+    onlineActive: "ਕਲਾਊਡ + ਆਫਲਾਈਨ AI",
+    coldStorage: "ਕੋਲਡ ਸਟੋਰੇਜ",
+    farmerTools: "ਕਿਸਾਨ ਟੂਲ",
+    qualityGateFailed: "ਫੋਟੋ ਗੁਣਵੱਤਾ ਜਾਂਚ: ਦੁਬਾਰਾ ਫੋਟੋ ਲਓ",
+    tier1Confident: "ਟੀਅਰ 1 · ਭਰੋਸੇਯੋਗ ਪਛਾਣ",
+    tier2Ambiguous: "ਟੀਅਰ 2 · ਸੰਭਾਵਿਤ 2 ਰੋਗ (ਦਰਮਿਆਨੀ ਅਨਿਸ਼ਚਿਤਤਾ)",
+    tier3Abstained: "ਟੀਅਰ 3 · ਸੁਰੱਖਿਅਤ ਰੋਕ ਅਤੇ ਖੇਤੀ ਮਾਹਿਰ ਸਲਾਹ",
+    epistemicUncertainty: "ਅਨਿਸ਼ਚਿਤਤਾ (u)",
+    dirichletStrength: "ਡਿਰਿਚਲੇਟ ਸ਼ਕਤੀ (S)",
+    culturalControl: "1. ਖੇਤੀ ਅਤੇ ਰੋਕਥਾਮ ਉਪਾਅ",
+    biologicalControl: "2. ਜੈਵਿਕ ਅਤੇ ਦੇਸੀ ਇਲਾਜ",
+    chemicalControl: "3. ਸਹੀ ਰਸਾਇਣਕ ਪ੍ਰਬੰਧਨ",
+    ppeCompliance: "4. ਸੁਰੱਖਿਆ (PPE) ਅਤੇ ਕਟਾਈ ਤੋਂ ਪਹਿਲਾਂ ਅੰਤਰਾਲ (PHI)",
+    extensionEscalation: "ਜ਼ਿਲ੍ਹਾ ਖੇਤੀਬਾੜੀ ਅਧਿਕਾਰੀ ਲਈ ਰਿਪੋਰਟ ਸੰਭਾਲੀ ਗਈ",
+    healthyGoodBadge: "ਤੰਦਰੁਸਤ ਮਿਰਚ ਦਾ ਪੱਤਾ — ਵਧੀਆ!",
+    speakResult: "ਸੁਣੋ",
   },
 } as const;
 
@@ -830,7 +929,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem("mr-lang") : null;
-    if (saved === "en" || saved === "hi" || saved === "te") setLangState(saved);
+    if (saved === "en" || saved === "hi" || saved === "te" || saved === "mr" || saved === "pa") {
+      setLangState(saved);
+    }
   }, []);
 
   const setLang = (l: Lang) => {
@@ -859,4 +960,6 @@ export const languageOptions: { code: Lang; label: string; native: string }[] = 
   { code: "en", label: "English", native: "English" },
   { code: "te", label: "Telugu", native: "తెలుగు" },
   { code: "hi", label: "Hindi", native: "हिंदी" },
+  { code: "mr", label: "Marathi", native: "मराठी" },
+  { code: "pa", label: "Punjabi", native: "ਪੰਜਾਬੀ" },
 ];

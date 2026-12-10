@@ -17,12 +17,16 @@ import {
   Sparkles,
   WifiOff,
   KeyRound,
+  ShieldAlert,
+  ShieldCheck,
+  Activity,
 } from "lucide-react";
 import { PhoneShell } from "@/components/PhoneShell";
 import { useLang } from "@/lib/i18n";
 import { analyzeScan } from "@/lib/ai.functions";
 import { runSmartScan } from "@/lib/aiClient";
 import { loadChiliTFJSModel } from "@/lib/tfjsModel";
+import { loadEvidentialOnnxModel } from "@/lib/evidentialModel";
 import { useOnlineStatus } from "@/lib/network";
 import { getTotalConfiguredUserKeys } from "@/lib/aiKeyManager";
 import { useServerFn } from "@tanstack/react-start";
@@ -57,6 +61,7 @@ function ScanPage() {
   const galleryRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    void loadEvidentialOnnxModel();
     void loadChiliTFJSModel();
     return () => {
       stopCamera();
@@ -149,7 +154,7 @@ function ScanPage() {
     reader.readAsDataURL(file);
   }
 
-  async function runAnalysis(previewUrl: string) {
+  async function runAnalysis(previewUrl: string, bypassQualityGate: boolean = false) {
     setAnalyzing(true);
     setResult(null);
     try {
@@ -157,10 +162,19 @@ function ScanPage() {
         previewUrl,
         language: lang,
         analyzeServerFn: analyze,
+        bypassQualityGate,
       });
 
       setResult(res);
       setAnalyzing(false);
+
+      if (res.analysis_source === "quality-gate") {
+        toast.warning(t("qualityGateFailed"), {
+          description: res.recommendation,
+          duration: 5000,
+        });
+        return;
+      }
 
       if (res.classification_type === "other_plant_leaf") {
         toast.warning(res.disease, {
@@ -178,7 +192,13 @@ function ScanPage() {
         return;
       }
 
-      // Persist valid chilli scans offline-first in localStorage
+      if (res.evidential_tier === 3) {
+        toast.warning(t("tier3Abstained"), {
+          description: t("extensionEscalation"),
+          duration: 5000,
+        });
+      }
+
       const localScanData: ScanRecord = {
         id: "scan-" + Date.now(),
         image_url: previewUrl,
@@ -282,7 +302,7 @@ function ScanPage() {
                     {t("pointAtLeafSub")}
                   </p>
                   <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-semibold text-emerald-200 border border-white/15">
-                    Identifies Chilli Health, Other Plant Species & Non-Leaf Objects
+                    Evidential INT8 MobileNetV3 + Quality Gate + 3-Tier Policy
                   </div>
                 </div>
               )}
@@ -397,7 +417,13 @@ function ScanPage() {
               </button>
             </div>
 
-            {result && <ResultCard result={result} lang={lang} />}
+            {result && (
+              <ResultCard
+                result={result}
+                lang={lang}
+                onBypassQualityGate={() => void runAnalysis(preview, true)}
+              />
+            )}
           </div>
         )}
       </div>
@@ -412,7 +438,16 @@ function speakDiagnosis(result: ScanResult, lang: string) {
     : `${result.disease}. ${result.subject_description || result.invalid_reason || ""}`;
   try {
     const u = new SpeechSynthesisUtterance(text.slice(0, 500));
-    u.lang = lang === "te" ? "te-IN" : lang === "hi" ? "hi-IN" : "en-IN";
+    u.lang =
+      lang === "te"
+        ? "te-IN"
+        : lang === "hi"
+          ? "hi-IN"
+          : lang === "mr"
+            ? "mr-IN"
+            : lang === "pa"
+              ? "pa-IN"
+              : "en-IN";
     u.rate = 0.95;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
@@ -421,10 +456,70 @@ function speakDiagnosis(result: ScanResult, lang: string) {
   }
 }
 
-function ResultCard({ result, lang }: { result: ScanResult; lang: string }) {
+function ResultCard({
+  result,
+  lang,
+  onBypassQualityGate,
+}: {
+  result: ScanResult;
+  lang: string;
+  onBypassQualityGate: () => void;
+}) {
   const { t } = useLang();
+  const sourceLabel = result.model_used || result.analysis_source || "Evidential AI";
 
-  const sourceLabel = result.model_used || result.analysis_source || "AI Vision";
+  // Quality Gate Warning Card
+  if (result.analysis_source === "quality-gate") {
+    return (
+      <div className="rounded-3xl p-5 bg-amber-50 ring-1 ring-amber-300 shadow-md animate-rise text-amber-950 space-y-3 mt-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="size-9 rounded-full bg-amber-600 grid place-items-center text-white shrink-0">
+              <AlertTriangle className="size-4" />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-800">
+                On-Device Quality Gate
+              </span>
+              <h2 className="text-base font-bold text-amber-950 leading-tight">{result.disease}</h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => speakDiagnosis(result, lang)}
+            className="px-2.5 py-1 rounded-full bg-white text-amber-900 border border-amber-300 text-[11px] font-bold flex items-center gap-1 shrink-0"
+          >
+            <Volume2 className="size-3.5" /> {t("speakResult")}
+          </button>
+        </div>
+
+        <p className="text-xs text-amber-900 bg-white/90 p-3 rounded-2xl border border-amber-200 leading-relaxed">
+          {result.recommendation}
+        </p>
+
+        {result.quality_gate && (
+          <div className="grid grid-cols-2 gap-2 text-[11px] bg-white rounded-xl p-2.5 border border-amber-200/70">
+            <div>
+              <span className="text-stone-400 block text-[9px] uppercase font-bold">Laplacian Sharpness</span>
+              <span className="font-bold text-stone-800">{result.quality_gate.sharpness}</span>
+            </div>
+            <div>
+              <span className="text-stone-400 block text-[9px] uppercase font-bold">Mean Luminance</span>
+              <span className="font-bold text-stone-800">{Math.round(result.quality_gate.meanLuminance * 100)}%</span>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onBypassQualityGate}
+          className="w-full rounded-2xl bg-stone-900 text-white py-2.5 text-xs font-bold"
+        >
+          Analyze Anyway (Override Quality Gate)
+        </button>
+      </div>
+    );
+  }
 
   // CASE 3: Other Plant Leaf (not chilli)
   if (result.classification_type === "other_plant_leaf") {
@@ -517,7 +612,51 @@ function ResultCard({ result, lang }: { result: ScanResult; lang: string }) {
     );
   }
 
-  // CASE 1 & 2: Valid Chilli Leaf (Healthy vs Diseased)
+  // TIER 3 SAFE ABSTENTION & EXTENSION ESCALATION CARD
+  if (result.evidential_tier === 3) {
+    return (
+      <div className="rounded-3xl p-5 bg-rose-50 ring-1 ring-rose-300 shadow-md animate-rise space-y-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="size-9 rounded-full bg-rose-700 text-white grid place-items-center shrink-0">
+              <ShieldAlert className="size-4.5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">
+                {t("tier3Abstained")}
+              </span>
+              <h2 className="text-base font-bold text-stone-900 leading-tight">{result.disease}</h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => speakDiagnosis(result, lang)}
+            className="px-2.5 py-1 rounded-full bg-white text-stone-800 border border-rose-200 text-xs font-bold flex items-center gap-1 shrink-0"
+          >
+            <Volume2 className="size-3.5" /> {t("speakResult")}
+          </button>
+        </div>
+
+        <p className="text-xs text-stone-700 bg-white rounded-2xl p-3.5 border border-rose-200 leading-relaxed font-medium">
+          {result.recommendation}
+        </p>
+
+        <EvidentialTelemetryBar result={result} />
+
+        <div className="rounded-2xl bg-white p-3.5 border border-rose-200 flex items-center justify-between gap-2">
+          <div className="text-xs font-bold text-rose-900">{t("extensionEscalation")}</div>
+          <Link
+            to="/advisor"
+            className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0"
+          >
+            Call Agri Officer
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // CASE 1 & 2: Valid Chilli Leaf (Tier 1 Confident or Tier 2 Top-2 Differential)
   const healthy = result.is_healthy;
   return (
     <div
@@ -540,7 +679,11 @@ function ResultCard({ result, lang }: { result: ScanResult; lang: string }) {
                 healthy ? "text-leaf-700" : "text-chili-600",
               )}
             >
-              {healthy ? t("healthyGoodBadge") : t("actionRequired")}
+              {result.evidential_tier === 2
+                ? t("tier2Ambiguous")
+                : healthy
+                  ? t("healthyGoodBadge")
+                  : t("tier1Confident")}
             </span>
           </div>
           <h2 className="text-xl font-bold text-stone-900 leading-snug">{result.disease}</h2>
@@ -556,15 +699,28 @@ function ResultCard({ result, lang }: { result: ScanResult; lang: string }) {
         </button>
       </div>
 
-      {/* Confidence & Source bar */}
-      <div className="flex items-center justify-between text-[11px] bg-white/80 rounded-xl px-3 py-2 ring-1 ring-black/5">
-        <span className="font-semibold text-stone-600">
-          {t("confidence")}: <strong className="text-stone-900">{result.confidence}%</strong>
-        </span>
-        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-          {sourceLabel}
-        </span>
-      </div>
+      {/* Evidential Uncertainty & Source Telemetry */}
+      <EvidentialTelemetryBar result={result} />
+
+      {/* Tier 2 Side-by-Side Differential Cards */}
+      {result.evidential_tier === 2 && result.top2_differential && result.top2_differential.length >= 2 && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-2">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
+            Top-2 Differential Symptom Comparison
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {result.top2_differential.slice(0, 2).map((cand, idx) => (
+              <div key={cand.disease_id + idx} className="bg-white rounded-xl p-2.5 border border-amber-200/80">
+                <span className="text-[9px] font-bold text-amber-700 uppercase">
+                  Candidate #{idx + 1} · {cand.probability}%
+                </span>
+                <p className="text-xs font-bold text-stone-900 mt-0.5 leading-snug">{cand.disease}</p>
+                <p className="text-[10px] text-stone-500 mt-1 line-clamp-2">{cand.affected_area}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <MetaChip label={t("severity")} value={result.severity} />
@@ -573,6 +729,34 @@ function ResultCard({ result, lang }: { result: ScanResult; lang: string }) {
           value={healthy ? "Healthy (0d)" : `${result.recovery_days} ${t("days")}`}
         />
       </div>
+
+      {/* 4-Tier Hierarchical IPM Advisory (Paper Section 3.5) */}
+      {result.ipm_tiers && (
+        <div className="rounded-2xl bg-emerald-50/70 p-4 ring-1 ring-emerald-200 space-y-2.5">
+          <p className="text-[10px] font-extrabold text-emerald-900 uppercase tracking-widest flex items-center gap-1.5">
+            <ShieldCheck className="size-3.5 text-emerald-700" />
+            4-Tier Verified IPM Decision Support
+          </p>
+          <div className="space-y-2 text-xs">
+            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
+              <p className="font-bold text-emerald-900">{t("culturalControl")}</p>
+              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.cultural}</p>
+            </div>
+            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
+              <p className="font-bold text-emerald-900">{t("biologicalControl")}</p>
+              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.biological}</p>
+            </div>
+            <div className="bg-white rounded-xl p-2.5 border border-emerald-100">
+              <p className="font-bold text-amber-900">{t("chemicalControl")}</p>
+              <p className="text-stone-600 mt-0.5">{result.ipm_tiers.chemical}</p>
+            </div>
+            <div className="bg-amber-50 rounded-xl p-2.5 border border-amber-200">
+              <p className="font-bold text-amber-950">{t("ppeCompliance")}</p>
+              <p className="text-amber-900 mt-0.5">{result.ipm_tiers.safety_phi}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl bg-earth-50 p-4 ring-1 ring-black/5">
         <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-2">
@@ -610,6 +794,38 @@ function ResultCard({ result, lang }: { result: ScanResult; lang: string }) {
           <Calculator className="size-4" />
           <span>Calculate Spray Tank Dosage for This Disease</span>
         </Link>
+      )}
+    </div>
+  );
+}
+
+function EvidentialTelemetryBar({ result }: { result: ScanResult }) {
+  const { t } = useLang();
+  const sourceLabel = result.model_used || result.analysis_source || "AI";
+  return (
+    <div className="rounded-2xl bg-white/90 px-3 py-2.5 ring-1 ring-black/5 space-y-1.5 text-[11px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-stone-600">
+          {t("confidence")}: <strong className="text-stone-900">{result.confidence}%</strong>
+        </span>
+        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full truncate max-w-[60%]">
+          {sourceLabel}
+        </span>
+      </div>
+
+      {result.epistemic_uncertainty != null && (
+        <div className="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-stone-100 text-[10px]">
+          <div className="flex items-center gap-1 text-stone-600">
+            <Activity className="size-3 text-emerald-700 shrink-0" />
+            <span>u={result.epistemic_uncertainty}</span>
+          </div>
+          <div className="text-center text-stone-600">
+            <span>S={result.dirichlet_strength ?? "—"}</span>
+          </div>
+          <div className="text-right text-stone-600">
+            <span>Sharp={result.quality_gate?.sharpness ?? "—"}</span>
+          </div>
+        </div>
       )}
     </div>
   );

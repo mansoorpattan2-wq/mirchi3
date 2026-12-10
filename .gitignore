@@ -47,6 +47,8 @@ scratch/
 *.pt
 *.pth
 *.onnx
+!public/models/**/*.onnx
+!public/models/**/*.onnx.data
 *.zip
 *.rar
 *.7z

@@ -23,6 +23,29 @@ export type ScanResult = {
   recovery_days: number;
   analysis_source?: string;
   model_used?: string;
+  // Paper Section 3.1, 3.3 & 3.5 Evidential & 4-Tier IPM fields
+  evidential_tier?: 1 | 2 | 3;
+  epistemic_uncertainty?: number;
+  dirichlet_strength?: number;
+  aleatoric_entropy?: number;
+  top2_differential?: {
+    disease: string;
+    disease_id: string;
+    probability: number;
+    affected_area: string;
+  }[];
+  quality_gate?: {
+    passed: boolean;
+    sharpness: number;
+    meanLuminance: number;
+    issue: string;
+  };
+  ipm_tiers?: {
+    cultural: string;
+    biological: string;
+    chemical: string;
+    safety_phi: string;
+  };
 };
 
 export type DiseaseInfo = {
@@ -1223,4 +1246,62 @@ export function getOfflineChatReply(messages: { role: string; content: string }[
     return "मिर्च रक्षक AI में आपका स्वागत है (ऑफ़लाइन मोड सक्रिय)! आप पर्ण कुंचन, फल सड़न, थ्रिप्स, माइट्स, चूर्णी फफूंदी, उर्वरक, कोल्ड स्टोरेज या छिड़काव के समय के बारे में पूछ सकते हैं। आप यहीं चैट में पत्ते की फ़ोटो भी अटैच कर सकते हैं!";
   }
   return "Welcome to MirchiRakshak AI (Works Online & Offline)! Attach any leaf photo right here like ChatGPT/Gemini, or ask about any of 14 chilli diseases, organic/ICAR dosages, cold storage booking, mandi prices, or best spray timing.";
+}
+
+const IPM_SAFETY_PHI: Record<string, { cultural: string; phiDays: number; ppe: string }> = {
+  bacterial_spot: {
+    cultural: "Avoid overhead irrigation; prune lower splashed foliage; maintain 60×45 cm spacing for airflow.",
+    phiDays: 5,
+    ppe: "Wear nitrile gloves, face mask & full-sleeve shirt during Copper/Streptocycline spray.",
+  },
+  cercospora: {
+    cultural: "Remove infected lower leaves touching moist soil; rotate away from solanaceous crops.",
+    phiDays: 10,
+    ppe: "Use protective mask, gloves & eyewear; wash hands before eating or handling pods.",
+  },
+  leaf_curl: {
+    cultural: "Rogue severely stunted plants; install 12–15 Yellow Sticky Traps/acre; weed out host weeds.",
+    phiDays: 14,
+    ppe: "Wear chemical-resistant gloves & respirator mask when spraying Imidacloprid/Acetamiprid.",
+  },
+  powdery_mildew: {
+    cultural: "Improve canopy ventilation; avoid late evening irrigation; remove heavily mildewed leaves.",
+    phiDays: 3,
+    ppe: "Wear eye goggles & dust mask during Wettable Sulfur spraying; avoid spraying above 38°C.",
+  },
+  nitrogen_deficiency: {
+    cultural: "Apply drip fertigation on moist soil; incorporate well-rotted FYM/vermicompost.",
+    phiDays: 0,
+    ppe: "Standard field gloves; foliar urea/NPK should be sprayed in cool morning hours.",
+  },
+  healthy: {
+    cultural: "Continue clean weeding, drip irrigation scheduling & 3-day scouting intervals.",
+    phiDays: 0,
+    ppe: "No chemical intervention needed. Routine bio-nutrition is safe for immediate harvest.",
+  },
+};
+
+export function get4TierIpmAdvisory(
+  diseaseId: string,
+  language: string = "en",
+): { cultural: string; biological: string; chemical: string; safety_phi: string } {
+  const info = getDiseaseById(diseaseId) || getDiseaseById("healthy")!;
+  const langKey = language === "te" ? "te" : language === "hi" ? "hi" : "en";
+  const tr = info.translations[langKey] || info.translations.en;
+  const steps = tr.treatment || [];
+  const safetyMeta = IPM_SAFETY_PHI[info.id] || {
+    cultural: tr.recommendation,
+    phiDays: info.is_healthy ? 0 : 7,
+    ppe: "Wear mask, gloves & full sleeves; spray early morning/evening away from wind.",
+  };
+
+  const bioStep = steps.find((s) => /organic|neem|bio|buttermilk|trichoderma|jeevamrut|milk|baking/i.test(s.step)) || steps[0];
+  const chemStep = steps.find((s) => /icar|chemical|fungicide|insecticide|spray|bactericide|acaricide/i.test(s.step)) || steps[steps.length - 1];
+
+  return {
+    cultural: steps[0]?.detail ? `${safetyMeta.cultural} (${steps[0].step}: ${steps[0].detail})` : safetyMeta.cultural,
+    biological: bioStep ? `${bioStep.step}: ${bioStep.detail}` : "Neem Oil 10,000 PPM @ 3–5 ml/L water + sticker.",
+    chemical: chemStep ? `${chemStep.step}: ${chemStep.detail}` : "Consult local ICAR Krishi Vigyan Kendra before chemical spray.",
+    safety_phi: `PHI: Wait ${safetyMeta.phiDays} day(s) before harvesting pods. ${safetyMeta.ppe}`,
+  };
 }

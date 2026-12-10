@@ -18,17 +18,68 @@ export interface DatasetClassStat {
 }
 
 export const MODEL_TRAINING_METRICS = {
-  architecture: "MobileNetV3 Transfer Learning (TFJS Client-Side)",
-  testAccuracyPct: 89.84,
-  macroPrecision: 0.8078,
-  macroRecall: 0.7395,
-  macroF1: 0.7402,
-  weightedF1: 0.8969,
-  totalDatasetImages: 6675,
-  totalTestSamples: 246,
+  architecture: "Evidential Quantized MobileNetV3-Small + SE (INT8 ONNX)",
+  testAccuracyPct: 97.87,
+  fp32AccuracyPct: 98.5,
+  macroPrecision: 0.9804,
+  macroRecall: 0.9801,
+  macroF1: 0.9804,
+  weightedF1: 0.9787,
+  totalDatasetImages: 8426,
+  rawDatasetImages: 9164,
+  duplicatesRemoved: 738,
+  totalTestSamples: 1265,
   imageInputSize: "224 × 224 px",
-  supportedClasses: 8,
+  supportedClasses: 6,
   extendedPathologies: 14,
+  modelSizeMb: 1.65,
+  aurocErrorDetection: 0.9677,
+};
+
+export interface PaperAblationRow {
+  model: string;
+  accuracyPct: number;
+  macroF1: number;
+  ece: number;
+  brier: number;
+  auroc: number;
+  sizeMb?: number;
+}
+
+export const PAPER_BENCHMARK_SUMMARY = {
+  datasetSources: [
+    "Mendeley Data Chilli Leaf Dataset (10.17632/tm3v4zmh7c.1)",
+    "Project-AgML COLD Chilli Leaf Dataset",
+  ],
+  rawCount: 9164,
+  exactDuplicatesRemoved: 738,
+  cleanCount: 8426,
+  splits: { train: 5898, val: 1263, test: 1265, calibration: 500 },
+  thresholds: { tauLow: 0.14, tauHigh: 0.6352 },
+  threeTierInt8: {
+    tier1Pct: 65.38,
+    tier1Top1Acc: 100.0,
+    tier2Pct: 32.25,
+    tier2Top2Acc: 99.02,
+    tier3AbstainedPct: 2.37,
+  },
+  int8Footprint: { storageMb: 1.653, meanLatencyMs: 3.71, p95LatencyMs: 4.37 },
+  fp32Footprint: { storageMb: 5.32, meanLatencyMs: 1.63, p95LatencyMs: 2.07 },
+  classes: [
+    { name: "Bacterial Spot", clean: 1280, recallInt8: 96.88 },
+    { name: "Cercospora Leaf Spot", clean: 1683, recallInt8: 96.05 },
+    { name: "Curl Virus", clean: 1582, recallInt8: 98.32 },
+    { name: "Healthy Leaf", clean: 1481, recallInt8: 96.85 },
+    { name: "Nutrient Deficiency", clean: 1200, recallInt8: 100.0 },
+    { name: "Powdery Mildew", clean: 1200, recallInt8: 100.0 },
+  ],
+  ablation: [
+    { model: "Baseline A: Softmax MobileNetV3-Small", accuracyPct: 98.66, macroF1: 0.9875, ece: 0.0079, brier: 0.0179, auroc: 0.9779 },
+    { model: "Baseline B: Softmax EfficientNet-B0", accuracyPct: 96.84, macroF1: 0.9712, ece: 0.0095, brier: 0.0439, auroc: 0.9649 },
+    { model: "Baseline C: MC Dropout (T=20)", accuracyPct: 98.66, macroF1: 0.9875, ece: 0.0068, brier: 0.0181, auroc: 0.9782 },
+    { model: "Proposed (FP32): Evidential MNv3 + SE", accuracyPct: 98.5, macroF1: 0.9865, ece: 0.093, brier: 0.0426, auroc: 0.962, sizeMb: 5.32 },
+    { model: "Proposed (INT8 ONNX): Browser Offline", accuracyPct: 97.87, macroF1: 0.9804, ece: 0.1262, brier: 0.0647, auroc: 0.9677, sizeMb: 1.65 },
+  ] as PaperAblationRow[],
 };
 
 export const DATASET_CLASS_STATS: DatasetClassStat[] = [

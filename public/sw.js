@@ -16,6 +16,10 @@ const PRECACHE_URLS = [
   "/favicon.ico",
   "/models/chili-disease/model.json",
   "/models/chili-disease/classes.txt",
+  "/models/evidential-mobilenetv3/model_int8.onnx",
+  "/models/evidential-mobilenetv3/metadata.json",
+  "/ort/ort-wasm-simd-threaded.mjs",
+  "/ort/ort-wasm-simd-threaded.wasm",
 ];
 
 self.addEventListener("install", (event) => {

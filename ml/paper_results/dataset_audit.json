@@ -1,0 +1,91 @@
+{
+  "seed": 42,
+  "target_size": [
+    224,
+    224
+  ],
+  "split_ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "classes": {
+    "Bacterial_Spot": {
+      "raw_count": 1629,
+      "corrupt_removed": 0,
+      "exact_duplicates_removed": 349,
+      "clean_count": 1280,
+      "dhash_clusters": 1013,
+      "train": 896,
+      "val": 192,
+      "test": 192,
+      "mean_laplacian_sharpness": 241.97,
+      "mean_luminance": 0.8656
+    },
+    "Cercospora_Leaf_Spot": {
+      "raw_count": 1898,
+      "corrupt_removed": 0,
+      "exact_duplicates_removed": 215,
+      "clean_count": 1683,
+      "dhash_clusters": 1674,
+      "train": 1178,
+      "val": 252,
+      "test": 253,
+      "mean_laplacian_sharpness": 179.51,
+      "mean_luminance": 0.6996
+    },
+    "Curl_Virus": {
+      "raw_count": 1590,
+      "corrupt_removed": 0,
+      "exact_duplicates_removed": 8,
+      "clean_count": 1582,
+      "dhash_clusters": 1560,
+      "train": 1107,
+      "val": 237,
+      "test": 238,
+      "mean_laplacian_sharpness": 137.79,
+      "mean_luminance": 0.8118
+    },
+    "Healthy_Leaf": {
+      "raw_count": 1647,
+      "corrupt_removed": 0,
+      "exact_duplicates_removed": 166,
+      "clean_count": 1481,
+      "dhash_clusters": 1433,
+      "train": 1037,
+      "val": 222,
+      "test": 222,
+      "mean_laplacian_sharpness": 201.58,
+      "mean_luminance": 0.8394
+    },
+    "Nutrient_Deficiency": {
+      "raw_count": 1200,
+      "corrupt_removed": 0,
+      "exact_duplicates_removed": 0,
+      "clean_count": 1200,
+      "dhash_clusters": 1199,
+      "train": 840,
+      "val": 180,
+      "test": 180,
+      "mean_laplacian_sharpness": 132.31,
+      "mean_luminance": 0.525
+    },
+    "Powdery_Mildew": {
+      "raw_count": 1200,
+      "corrupt_removed": 0,
+      "exact_duplicates_removed": 0,
+      "clean_count": 1200,
+      "dhash_clusters": 1199,
+      "train": 840,
+      "val": 180,
+      "test": 180,
+      "mean_laplacian_sharpness": 80.09,
+      "mean_luminance": 0.5583
+    }
+  },
+  "total_raw": 9164,
+  "total_corrupt": 0,
+  "total_exact_duplicates_removed": 738,
+  "total_clean_kept": 8426,
+  "calibration_images": 500
+}

@@ -1,0 +1,174 @@
+{
+  "architecture": "Evidential Quantized MobileNetV3-Small + SE (INT8 PTQ)",
+  "classes": [
+    "Bacterial_Spot",
+    "Cercospora_Leaf_Spot",
+    "Curl_Virus",
+    "Healthy_Leaf",
+    "Nutrient_Deficiency",
+    "Powdery_Mildew"
+  ],
+  "input_size": [
+    224,
+    224
+  ],
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "thresholds": {
+    "tau_low": 0.14,
+    "tau_high": 0.6352
+  },
+  "quality_gate": {
+    "min_laplacian_sharpness": 35.0,
+    "min_luminance": 0.12,
+    "max_luminance": 0.92
+  },
+  "int8_metrics": {
+    "model": "Proposed (INT8 PTQ): Evidential Quantized MobileNetV3-Small",
+    "top1_accuracy_pct": 97.87,
+    "macro_f1": 0.9804,
+    "ece_15bins": 0.1262,
+    "brier_score": 0.0647,
+    "auroc_error_detection": 0.9677,
+    "mean_uncertainty": 0.1699,
+    "risk_coverage_curve": [
+      {
+        "coverage": 1.0,
+        "accuracy": 97.87,
+        "risk": 2.13
+      },
+      {
+        "coverage": 0.95,
+        "accuracy": 99.42,
+        "risk": 0.58
+      },
+      {
+        "coverage": 0.9,
+        "accuracy": 99.82,
+        "risk": 0.18
+      },
+      {
+        "coverage": 0.85,
+        "accuracy": 99.91,
+        "risk": 0.09
+      },
+      {
+        "coverage": 0.8,
+        "accuracy": 99.9,
+        "risk": 0.1
+      },
+      {
+        "coverage": 0.7,
+        "accuracy": 100.0,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.6,
+        "accuracy": 100.0,
+        "risk": 0.0
+      }
+    ],
+    "per_class_recall": {
+      "Bacterial_Spot": 96.88,
+      "Cercospora_Leaf_Spot": 96.05,
+      "Curl_Virus": 98.32,
+      "Healthy_Leaf": 96.85,
+      "Nutrient_Deficiency": 100.0,
+      "Powdery_Mildew": 100.0
+    },
+    "three_tier_policy": {
+      "tau_low": 0.14,
+      "tau_high": 0.6352,
+      "tier1_pct": 65.38,
+      "tier1_top1_acc": 100.0,
+      "tier2_pct": 32.25,
+      "tier2_top2_acc": 99.02,
+      "tier3_abstained_pct": 2.37
+    },
+    "edge_footprint": {
+      "storage_mb": 1.653,
+      "mean_latency_ms": 3.71,
+      "p95_latency_ms": 4.37,
+      "rss_memory_mb": 610.9
+    }
+  },
+  "fp32_metrics": {
+    "model": "Proposed (FP32): Evidential MobileNetV3-Small + SE",
+    "top1_accuracy_pct": 98.5,
+    "macro_f1": 0.9865,
+    "ece_15bins": 0.093,
+    "brier_score": 0.0426,
+    "auroc_error_detection": 0.962,
+    "mean_uncertainty": 0.1255,
+    "risk_coverage_curve": [
+      {
+        "coverage": 1.0,
+        "accuracy": 98.5,
+        "risk": 1.5
+      },
+      {
+        "coverage": 0.95,
+        "accuracy": 99.5,
+        "risk": 0.5
+      },
+      {
+        "coverage": 0.9,
+        "accuracy": 99.91,
+        "risk": 0.09
+      },
+      {
+        "coverage": 0.85,
+        "accuracy": 99.91,
+        "risk": 0.09
+      },
+      {
+        "coverage": 0.8,
+        "accuracy": 100.0,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.7,
+        "accuracy": 100.0,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.6,
+        "accuracy": 100.0,
+        "risk": 0.0
+      }
+    ],
+    "per_class_recall": {
+      "Bacterial_Spot": 98.96,
+      "Cercospora_Leaf_Spot": 96.44,
+      "Curl_Virus": 99.16,
+      "Healthy_Leaf": 97.3,
+      "Nutrient_Deficiency": 100.0,
+      "Powdery_Mildew": 100.0
+    },
+    "three_tier_policy": {
+      "tau_low": 0.14,
+      "tau_high": 0.6352,
+      "tier1_pct": 82.45,
+      "tier1_top1_acc": 100.0,
+      "tier2_pct": 15.57,
+      "tier2_top2_acc": 97.97,
+      "tier3_abstained_pct": 1.98
+    },
+    "edge_footprint": {
+      "storage_mb": 5.32,
+      "mean_latency_ms": 1.63,
+      "p95_latency_ms": 2.07,
+      "rss_memory_mb": 611.9
+    }
+  }
+}

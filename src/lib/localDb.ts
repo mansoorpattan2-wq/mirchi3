@@ -1,3 +1,5 @@
+import type { Lang } from "./i18n";
+
 export interface FarmerProfile {
   id: string;
   full_name: string;
@@ -8,7 +10,7 @@ export interface FarmerProfile {
   state: string;
   village: string;
   farm_size_acres: number;
-  language: "en" | "hi" | "te";
+  language: Lang;
   onboarded: boolean;
   updated_at: string;
 }

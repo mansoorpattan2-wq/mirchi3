@@ -1,10 +1,20 @@
 import {
   analyzeImageOffline,
+  get4TierIpmAdvisory,
+  getDiseaseById,
   getOfflineChatReply,
+  inspectChiliLeafSignature,
   type LeafImageStats,
   type ScanResult,
 } from "./diseaseDataset";
 import { classifyChiliImageWithTFJS, type ChiliScanImage } from "./tfjsModel";
+import {
+  runEvidentialInference,
+  type EvidentialInferenceResult,
+} from "./evidentialModel";
+import { evaluateImageQualityGate, type QualityGateResult } from "./qualityGate";
+import { enqueueTelemetryPacket } from "./telemetryQueue";
+import { loadFarmerProfile } from "./localDb";
 import {
   cacheScanResult,
   computeImageFingerprint,
@@ -193,10 +203,126 @@ export async function getLeafImageStats(image: ChiliScanImage): Promise<Required
   };
 }
 
+function buildEvidentialOfflineResult(
+  evidential: EvidentialInferenceResult,
+  qualityGate: QualityGateResult,
+  language: string,
+): ScanResult {
+  const langKey = language === "te" ? "te" : language === "hi" ? "hi" : "en";
+  const top1Info = getDiseaseById(evidential.top1.diseaseId) || getDiseaseById("healthy")!;
+  const top2Info = getDiseaseById(evidential.top2.diseaseId) || top1Info;
+  const tr1 = top1Info.translations[langKey] || top1Info.translations.en;
+  const tr2 = top2Info.translations[langKey] || top2Info.translations.en;
+
+  const ipm = get4TierIpmAdvisory(top1Info.id, language);
+  const confPct = Math.min(99, Math.max(10, Math.round(evidential.top1.probability * 100)));
+
+  const top2Differential = [
+    {
+      disease: tr1.disease,
+      disease_id: top1Info.id,
+      probability: Math.round(evidential.top1.probability * 100),
+      affected_area: tr1.affected_area,
+    },
+    {
+      disease: tr2.disease,
+      disease_id: top2Info.id,
+      probability: Math.round(evidential.top2.probability * 100),
+      affected_area: tr2.affected_area,
+    },
+  ];
+
+  // Tier 3: Safe Abstention & Human Escalation
+  if (evidential.tier === 3) {
+    const abstainTitle =
+      langKey === "te"
+        ? "అనిశ్చితి ఎక్కువగా ఉంది — నిపుణుల పరిశీలన అవసరం"
+        : langKey === "hi"
+          ? "उच्च अनिश्चितता — विशेषज्ञ जांच की आवश्यकता"
+          : "High Uncertainty — Safe Abstention & Escalation";
+    const abstainMsg =
+      langKey === "te"
+        ? `మోడల్ అనిశ్చితి (u = ${evidential.epistemicUncertainty}) పరిమితి కంటే ఎక్కువగా ఉంది. తప్పుడు సూచనను నివారించడానికి సిస్టమ్ నిర్ధారణను ఆపింది. జిల్లా వ్యవసాయ అధికారికి ఎస్కలేషన్ ప్యాకెట్ సేవ్ చేయబడింది.`
+        : langKey === "hi"
+          ? `मॉडल अनिश्चितता (u = ${evidential.epistemicUncertainty}) सुरक्षित सीमा से अधिक है। गलत दवा से बचाने के लिए निदान रोका गया है और कृषि अधिकारी के लिए रिपोर्ट सहेजी गई है।`
+          : `Epistemic uncertainty (u = ${evidential.epistemicUncertainty}) exceeded safety threshold (${evidential.thresholds.tau_high}). To prevent unsafe pesticide advice, the model abstained and queued an Extension Escalation Packet.`;
+
+    return {
+      classification_type: "chili_diseased",
+      is_chili_leaf: true,
+      detected_subject: "Uncertain / Ambiguous Foliar Sample",
+      disease: abstainTitle,
+      disease_id: top1Info.id,
+      is_healthy: false,
+      confidence: confPct,
+      severity: "Moderate",
+      affected_area: tr1.affected_area,
+      risk_level: "Medium",
+      recommendation: abstainMsg,
+      treatment: [],
+      recovery_days: 0,
+      analysis_source: "evidential-int8-tier3",
+      model_used: `${evidential.architecture} (${evidential.latencyMs}ms)`,
+      evidential_tier: 3,
+      epistemic_uncertainty: evidential.epistemicUncertainty,
+      dirichlet_strength: evidential.dirichletStrength,
+      aleatoric_entropy: evidential.aleatoricEntropy,
+      top2_differential: top2Differential,
+      quality_gate: {
+        passed: qualityGate.passed,
+        sharpness: qualityGate.sharpness,
+        meanLuminance: qualityGate.meanLuminance,
+        issue: qualityGate.issue,
+      },
+    };
+  }
+
+  const tier2Notice =
+    evidential.tier === 2
+      ? langKey === "te"
+        ? "గమనిక (టైర్ 2): లక్షణాలు ఒకటి కంటే ఎక్కువ తెగుళ్లతో సరిపోలుతున్నాయి. దయచేసి ఇంకొక ఆకు ఫోటో కూడా తీయండి. "
+        : langKey === "hi"
+          ? "नोट (टियर 2): लक्षण दो रोगों से मिलते-जुलते हैं। कृपया एक और पत्ते की फ़ोटो लें। "
+          : "Tier 2 Differential Advisory: Visual symptoms overlap slightly; inspect Top-2 differential cards and capture an alternate leaf from the same plant. "
+      : "";
+
+  return {
+    classification_type: top1Info.is_healthy ? "chili_healthy" : "chili_diseased",
+    is_chili_leaf: true,
+    detected_subject: top1Info.is_healthy ? "Healthy Chilli Leaf (Capsicum annuum)" : "Chilli Leaf (Capsicum annuum)",
+    subject_description: tr1.affected_area,
+    disease: tr1.disease,
+    disease_id: top1Info.id,
+    is_healthy: top1Info.is_healthy,
+    confidence: confPct,
+    severity: top1Info.severity,
+    affected_area: tr1.affected_area,
+    risk_level: top1Info.risk_level,
+    recommendation: `${tier2Notice}${tr1.recommendation}`,
+    treatment: tr1.treatment,
+    recovery_days: top1Info.recovery_days,
+    analysis_source: `evidential-int8-tier${evidential.tier}`,
+    model_used: `${evidential.architecture} (${evidential.latencyMs}ms)`,
+    evidential_tier: evidential.tier,
+    epistemic_uncertainty: evidential.epistemicUncertainty,
+    dirichlet_strength: evidential.dirichletStrength,
+    aleatoric_entropy: evidential.aleatoricEntropy,
+    top2_differential: top2Differential,
+    quality_gate: {
+      passed: qualityGate.passed,
+      sharpness: qualityGate.sharpness,
+      meanLuminance: qualityGate.meanLuminance,
+      issue: qualityGate.issue,
+    },
+    ipm_tiers: ipm,
+  };
+}
+
 export async function runSmartScan({
   previewUrl,
   language,
   analyzeServerFn,
+  bypassQualityGate = false,
 }: {
   previewUrl: string;
   language: string;
@@ -210,12 +336,47 @@ export async function runSmartScan({
       userApiKeys?: UserSuppliedKeys;
     };
   }) => Promise<ScanResult>;
+  bypassQualityGate?: boolean;
 }): Promise<ScanResult> {
   const analysisImage = await prepareScanImage(previewUrl);
   const compressedImage = analysisImage.toDataURL("image/jpeg", 0.78);
   const pureBase64 = compressedImage.slice(compressedImage.indexOf(",") + 1);
 
-  // 1. Perceptual cache lookup (saves API quota on repeat scans)
+  // Stage 1 (Paper Section 3.1): On-Device Heuristic Quality Gate (Laplacian sharpness & luminance)
+  const qualityGate = evaluateImageQualityGate(analysisImage, language);
+  if (!bypassQualityGate && !qualityGate.passed) {
+    return {
+      classification_type: "not_a_leaf",
+      is_chili_leaf: false,
+      detected_subject: `Quality Gate Flag (${qualityGate.issue})`,
+      subject_description: qualityGate.reason,
+      invalid_reason: qualityGate.reason,
+      disease:
+        language === "te"
+          ? "నాణ్యత తనిఖీ: ఫోటో మళ్ళీ తీయండి"
+          : language === "hi"
+            ? "गुणवत्ता जांच: फ़ोटो दोबारा लें"
+            : "Quality Gate: Retake Leaf Photo",
+      is_healthy: false,
+      confidence: 0,
+      severity: "None",
+      affected_area: "N/A",
+      risk_level: "Low",
+      recommendation: qualityGate.reason,
+      treatment: [],
+      recovery_days: 0,
+      analysis_source: "quality-gate",
+      model_used: "On-Device Laplacian & Exposure Gate",
+      quality_gate: {
+        passed: false,
+        sharpness: qualityGate.sharpness,
+        meanLuminance: qualityGate.meanLuminance,
+        issue: qualityGate.issue,
+      },
+    };
+  }
+
+  // Perceptual cache lookup (saves API quota on repeat scans)
   const fingerprint = computeImageFingerprint(pureBase64, language);
   const cached = getCachedScanResult(fingerprint);
   if (cached) {
@@ -223,33 +384,77 @@ export async function runSmartScan({
     return cached;
   }
 
-  // 2. Local pixel profiling & MobileNetV3 TFJS inference
-  const tfjsPromise = Promise.race([
-    classifyChiliImageWithTFJS(analysisImage),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
-  ]);
-  const [imageStats, tfjsResult] = await Promise.all([
+  // Stage 2: Local pixel profiling + Evidential INT8 ONNX MobileNetV3-Small + TFJS fallback
+  const [imageStats, evidentialResult, tfjsResult] = await Promise.all([
     getLeafImageStats(analysisImage),
-    tfjsPromise,
+    runEvidentialInference(analysisImage),
+    Promise.race([
+      classifyChiliImageWithTFJS(analysisImage),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]),
   ]);
 
-  const chlorophyllRatio = imageStats.greenRatio + imageStats.yellowRatio;
-  const hasChiliVegetation =
-    chlorophyllRatio >= 0.12 || (imageStats.greenRatio >= 0.08 && imageStats.yellowRatio >= 0.03);
-  const hasChiliPod = (imageStats.redPodRatio ?? 0) >= 0.15;
-  const isChiliSubject =
-    (hasChiliVegetation || hasChiliPod) &&
-    (imageStats.skinRatio < 0.15 || chlorophyllRatio > imageStats.skinRatio * 1.5) &&
-    imageStats.nonPlantColorRatio < 0.1;
-
-  const predictedClass = isChiliSubject ? tfjsResult?.className : undefined;
-  const tfjsConfidence = isChiliSubject ? tfjsResult?.confidence : undefined;
+  const signature = inspectChiliLeafSignature(compressedImage, imageStats);
+  const predictedClass = signature.isChiliLeaf ? tfjsResult?.className : undefined;
+  const tfjsConfidence = signature.isChiliLeaf ? tfjsResult?.confidence : undefined;
 
   const keyConfig = loadAiKeyConfig();
   const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+  const farmerProfile = loadFarmerProfile();
 
-  // 3. Offline Mode or Offline-Only Toggle -> pure client-side ML + Dataset
+  const finalizeAndQueue = (res: ScanResult): ScanResult => {
+    // Attach 4-Tier IPM & Quality Gate telemetry if missing
+    if (res.is_chili_leaf && !res.ipm_tiers && res.evidential_tier !== 3) {
+      res.ipm_tiers = get4TierIpmAdvisory(res.disease_id || (res.is_healthy ? "healthy" : "leaf_curl"), language);
+    }
+    if (!res.quality_gate) {
+      res.quality_gate = {
+        passed: qualityGate.passed,
+        sharpness: qualityGate.sharpness,
+        meanLuminance: qualityGate.meanLuminance,
+        issue: qualityGate.issue,
+      };
+    }
+
+    // Opportunistic telemetry queue (Section 3.1 & 3.4)
+    enqueueTelemetryPacket({
+      kind: res.evidential_tier === 3 ? "tier3_escalation" : "diagnosis",
+      district: farmerProfile.district || "Guntur",
+      language,
+      tier: res.evidential_tier || 1,
+      epistemicUncertainty: res.epistemic_uncertainty,
+      dirichletStrength: res.dirichlet_strength,
+      topPrediction: res.disease,
+      top2Prediction: res.top2_differential?.[1]?.disease,
+      qualitySharpness: qualityGate.sharpness,
+      qualityLuminance: qualityGate.meanLuminance,
+      notes: res.evidential_tier === 3 ? "Abstained offline capture requiring extension officer review" : undefined,
+    });
+
+    cacheScanResult(fingerprint, res);
+    return res;
+  };
+
+  // Stage 3A: Offline Mode or Offline-Only Toggle -> Evidential INT8 MobileNetV3-Small first!
   if (!isOnline || keyConfig.offlineOnlyMode) {
+    if (!signature.isChiliLeaf) {
+      const nonChili = analyzeImageOffline(compressedImage, language, imageStats, undefined);
+      nonChili.quality_gate = {
+        passed: qualityGate.passed,
+        sharpness: qualityGate.sharpness,
+        meanLuminance: qualityGate.meanLuminance,
+        issue: qualityGate.issue,
+      };
+      recordUsageStat("offline", nonChili.model_used);
+      return finalizeAndQueue(nonChili);
+    }
+
+    if (evidentialResult) {
+      const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
+      recordUsageStat("offline", evOut.model_used);
+      return finalizeAndQueue(evOut);
+    }
+
     const offlineResult = analyzeImageOffline(
       compressedImage,
       language,
@@ -258,11 +463,10 @@ export async function runSmartScan({
       tfjsConfidence,
     );
     recordUsageStat("offline", offlineResult.model_used);
-    cacheScanResult(fingerprint, offlineResult);
-    return offlineResult;
+    return finalizeAndQueue(offlineResult);
   }
 
-  // 4. Online Multi-Provider Vision AI (Gemini / ChatGPT / Groq / OpenRouter) with automatic Offline fallback
+  // Stage 3B: Online Cloud Vision (Gemini / ChatGPT / Groq / OpenRouter) + attach Evidential metrics if chili leaf
   try {
     const res = await analyzeServerFn({
       data: {
@@ -280,12 +484,32 @@ export async function runSmartScan({
         },
       },
     });
+
+    // If online server fell back to offline heuristic because no cloud API keys are set,
+    // upgrade to our paper's INT8 Evidential MobileNetV3-Small + SE inference when valid chili foliage!
+    if (res.analysis_source?.startsWith("offline") && signature.isChiliLeaf && evidentialResult) {
+      const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
+      recordUsageStat("offline", evOut.model_used);
+      return finalizeAndQueue(evOut);
+    }
+
+    if (res.is_chili_leaf && evidentialResult) {
+      res.epistemic_uncertainty = evidentialResult.epistemicUncertainty;
+      res.dirichlet_strength = evidentialResult.dirichletStrength;
+      res.aleatoric_entropy = evidentialResult.aleatoricEntropy;
+      res.evidential_tier = evidentialResult.tier;
+    }
+
     const isOfflineResult = res.analysis_source?.startsWith("offline");
     recordUsageStat(isOfflineResult ? "offline" : "online", res.model_used || res.analysis_source);
-    cacheScanResult(fingerprint, res);
-    return res;
+    return finalizeAndQueue(res);
   } catch (err) {
-    console.warn("[MirchiRakshak] Falling back to offline field AI:", err);
+    console.warn("[MirchiRakshak] Falling back to offline Evidential INT8 AI:", err);
+    if (signature.isChiliLeaf && evidentialResult) {
+      const evOut = buildEvidentialOfflineResult(evidentialResult, qualityGate, language);
+      recordUsageStat("offline", evOut.model_used);
+      return finalizeAndQueue(evOut);
+    }
     const offlineResult = analyzeImageOffline(
       compressedImage,
       language,
@@ -294,8 +518,7 @@ export async function runSmartScan({
       tfjsConfidence,
     );
     recordUsageStat("offline", offlineResult.model_used);
-    cacheScanResult(fingerprint, offlineResult);
-    return offlineResult;
+    return finalizeAndQueue(offlineResult);
   }
 }
 
@@ -371,6 +594,10 @@ export function formatScanResultForChat(res: ScanResult, lang: string): string {
     return `⚠️ **Invalid — Not a Leaf**\n\n${res.subject_description || res.invalid_reason || "Please upload a clear chilli leaf photo."}`;
   }
 
+  if (res.evidential_tier === 3) {
+    return `🛡️ **Tier 3 Safe Abstention** (Uncertainty u = ${res.epistemic_uncertainty})\n\n${res.recommendation}`;
+  }
+
   if (res.is_healthy) {
     const tips = res.treatment.slice(0, 3).map((s, i) => `${i + 1}. **${s.step}**: ${s.detail}`).join("\n");
     if (isTe) {
@@ -383,11 +610,13 @@ export function formatScanResultForChat(res: ScanResult, lang: string): string {
   }
 
   const steps = res.treatment.map((s, i) => `${i + 1}. **${s.step}**: ${s.detail}`).join("\n");
+  const uncertaintyTag =
+    res.epistemic_uncertainty != null ? ` · Uncertainty u=${res.epistemic_uncertainty}` : "";
   if (isTe) {
-    return `🌶️ **వ్యాధి గుర్తింపు: ${res.disease}** (${res.severity} | ${res.confidence}%)\n\n• ప్రభావిత భాగం: ${res.affected_area}\n• సూచన: ${res.recommendation}\n\n**చికిత్స ప్రణాళిక:**\n${steps}`;
+    return `🌶️ **వ్యాధి గుర్తింపు: ${res.disease}** (${res.severity} | ${res.confidence}%${uncertaintyTag})\n\n• ప్రభావిత భాగం: ${res.affected_area}\n• సూచన: ${res.recommendation}\n\n**చికిత్స ప్రణాళిక:**\n${steps}`;
   }
   if (isHi) {
-    return `🌶️ **रोग पहचान: ${res.disease}** (${res.severity} | ${res.confidence}%)\n\n• प्रभावित भाग: ${res.affected_area}\n• सलाह: ${res.recommendation}\n\n**उपचार योजना:**\n${steps}`;
+    return `🌶️ **रोग पहचान: ${res.disease}** (${res.severity} | ${res.confidence}%${uncertaintyTag})\n\n• प्रभावित भाग: ${res.affected_area}\n• सलाह: ${res.recommendation}\n\n**उपचार योजना:**\n${steps}`;
   }
-  return `🌶️ **Chilli Disease Detected: ${res.disease}** (${res.severity} · ${res.confidence}% confidence)\n\n• **Affected Area**: ${res.affected_area}\n• **Suggestion**: ${res.recommendation}\n\n**Treatment Plan:**\n${steps}`;
+  return `🌶️ **Chilli Disease Detected: ${res.disease}** (${res.severity} · ${res.confidence}% confidence${uncertaintyTag})\n\n• **Affected Area**: ${res.affected_area}\n• **Suggestion**: ${res.recommendation}\n\n**Treatment Plan:**\n${steps}`;
 }

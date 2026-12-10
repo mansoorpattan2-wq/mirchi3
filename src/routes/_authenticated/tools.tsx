@@ -21,8 +21,8 @@ import { useLang } from "@/lib/i18n";
 import { MASTER_DISEASE_DATASET } from "@/lib/diseaseDataset";
 import {
   CHILI_VARIETY_REFERENCE,
-  DATASET_CLASS_STATS,
   MODEL_TRAINING_METRICS,
+  PAPER_BENCHMARK_SUMMARY,
   SPRAY_DOSAGE_DATASET,
 } from "@/lib/datasetKnowledge";
 import { addFarmLog, deleteFarmLog, loadFarmLogs, type FarmLogEntry } from "@/lib/localDb";
@@ -333,20 +333,54 @@ function FarmerToolsPage() {
               </div>
               <p className="text-xs text-stone-300 leading-relaxed">
                 {MODEL_TRAINING_METRICS.architecture} trained on{" "}
-                <strong>{MODEL_TRAINING_METRICS.totalDatasetImages.toLocaleString()}</strong> curated chilli leaf images across 8 core classes + 14 ICAR field pathologies.
+                <strong>{MODEL_TRAINING_METRICS.totalDatasetImages.toLocaleString()}</strong> deduplicated chilli leaf images ({PAPER_BENCHMARK_SUMMARY.rawCount.toLocaleString()} raw − {PAPER_BENCHMARK_SUMMARY.exactDuplicatesRemoved} dupes) from Mendeley + COLD-Chilli ({MODEL_TRAINING_METRICS.modelSizeMb} MB INT8 ONNX).
               </p>
 
+              <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                <div className="bg-white/10 rounded-xl px-2.5 py-2">
+                  <p className="text-stone-400">Tier-1 Top-1 Acc</p>
+                  <p className="font-bold text-emerald-300 text-xs">{PAPER_BENCHMARK_SUMMARY.threeTierInt8.tier1Top1Acc.toFixed(1)}%</p>
+                  <p className="text-[9px] text-stone-400">{PAPER_BENCHMARK_SUMMARY.threeTierInt8.tier1Pct}% coverage</p>
+                </div>
+                <div className="bg-white/10 rounded-xl px-2.5 py-2">
+                  <p className="text-stone-400">Tier-2 Top-2 Acc</p>
+                  <p className="font-bold text-amber-300 text-xs">{PAPER_BENCHMARK_SUMMARY.threeTierInt8.tier2Top2Acc.toFixed(1)}%</p>
+                  <p className="text-[9px] text-stone-400">{PAPER_BENCHMARK_SUMMARY.threeTierInt8.tier2Pct}% coverage</p>
+                </div>
+                <div className="bg-white/10 rounded-xl px-2.5 py-2">
+                  <p className="text-stone-400">Error AUROC</p>
+                  <p className="font-bold text-sky-300 text-xs">{MODEL_TRAINING_METRICS.aurocErrorDetection.toFixed(4)}</p>
+                  <p className="text-[9px] text-stone-400">{PAPER_BENCHMARK_SUMMARY.threeTierInt8.tier3AbstainedPct}% abstained</p>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                {DATASET_CLASS_STATS.map((stat) => (
+                {PAPER_BENCHMARK_SUMMARY.classes.map((cls) => (
                   <div
-                    key={stat.className}
+                    key={cls.name}
                     className="bg-white/10 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1"
                   >
-                    <span className="truncate font-medium text-stone-200">{stat.label}</span>
-                    <span className="font-bold text-emerald-300 shrink-0">{stat.totalCount} imgs</span>
+                    <span className="truncate font-medium text-stone-200">{cls.name}</span>
+                    <span className="font-bold text-emerald-300 shrink-0">{cls.clean} · {cls.recallInt8}%</span>
                   </div>
                 ))}
               </div>
+
+              <details className="bg-white/5 rounded-xl px-3 py-2 text-[10px]">
+                <summary className="cursor-pointer font-bold text-emerald-300">
+                  Paper Ablation Benchmark (5 Models · {MODEL_TRAINING_METRICS.totalTestSamples} Test Images)
+                </summary>
+                <div className="mt-2 space-y-1 text-stone-200">
+                  {PAPER_BENCHMARK_SUMMARY.ablation.map((row) => (
+                    <div key={row.model} className="flex items-center justify-between gap-2 border-b border-white/10 pb-1 last:border-0">
+                      <span className="truncate">{row.model}</span>
+                      <span className="shrink-0 font-mono text-emerald-300">
+                        {row.accuracyPct.toFixed(2)}% · F1 {row.macroF1.toFixed(3)} · AUROC {row.auroc.toFixed(3)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </details>
             </div>
 
             <input

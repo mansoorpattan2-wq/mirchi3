@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { LanguageProvider, useLang } from "../lib/i18n";
 import { ThemeProvider } from "../lib/theme";
 import { loadFarmerProfile } from "../lib/localDb";
+import { flushPendingTelemetrySync } from "../lib/telemetryQueue";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 
@@ -118,10 +119,19 @@ function RootComponent() {
       queryClient.invalidateQueries();
     });
 
-    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
-        console.warn("Service Worker registration skipped:", err);
-      });
+    if (typeof window !== "undefined") {
+      flushPendingTelemetrySync();
+      const onOnline = () => flushPendingTelemetrySync();
+      window.addEventListener("online", onOnline);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch((err) => {
+          console.warn("Service Worker registration skipped:", err);
+        });
+      }
+      return () => {
+        unsubscribeFirebase();
+        window.removeEventListener("online", onOnline);
+      };
     }
 
     return () => {
