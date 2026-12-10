@@ -1,4 +1,4 @@
-const CACHE_NAME = "mirchi-rakshak-offline-v2";
+const CACHE_NAME = "mirchi-rakshak-offline-v3";
 
 const PRECACHE_URLS = [
   "/",
@@ -20,6 +20,12 @@ const PRECACHE_URLS = [
   "/models/evidential-mobilenetv3/metadata.json",
   "/ort/ort-wasm-simd-threaded.mjs",
   "/ort/ort-wasm-simd-threaded.wasm",
+  "/demo-scans/healthy-leaf.jpg",
+  "/demo-scans/curl-virus.jpg",
+  "/demo-scans/bacterial-spot.jpg",
+  "/demo-scans/cercospora-leaf-spot.jpg",
+  "/demo-scans/nutrient-deficiency.jpg",
+  "/demo-scans/powdery-mildew.jpg",
 ];
 
 self.addEventListener("install", (event) => {

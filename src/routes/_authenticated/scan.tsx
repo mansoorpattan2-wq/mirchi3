@@ -154,6 +154,34 @@ function ScanPage() {
     reader.readAsDataURL(file);
   }
 
+  const DEMO_LEAF_SAMPLES = [
+    { id: "healthy", label: "Healthy Leaf", badge: "Healthy", src: "/demo-scans/healthy-leaf.jpg" },
+    { id: "curl", label: "Leaf Curl Virus", badge: "Viral", src: "/demo-scans/curl-virus.jpg" },
+    { id: "bacterial", label: "Bacterial Spot", badge: "Bacterial", src: "/demo-scans/bacterial-spot.jpg" },
+    { id: "cercospora", label: "Cercospora Spot", badge: "Fungal", src: "/demo-scans/cercospora-leaf-spot.jpg" },
+    { id: "nutrient", label: "Nutrient Deficiency", badge: "Deficiency", src: "/demo-scans/nutrient-deficiency.jpg" },
+    { id: "powdery", label: "Powdery Mildew", badge: "Fungal", src: "/demo-scans/powdery-mildew.jpg" },
+  ] as const;
+
+  async function runDemoScan(src: string) {
+    try {
+      stopCamera();
+      const resp = await fetch(src);
+      if (!resp.ok) throw new Error("Demo image unavailable");
+      const blob = await resp.blob();
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(new Error("Could not read demo image"));
+        reader.readAsDataURL(blob);
+      });
+      setPreview(dataUrl);
+      void runAnalysis(dataUrl);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not load demo image");
+    }
+  }
+
   async function runAnalysis(previewUrl: string, bypassQualityGate: boolean = false) {
     setAnalyzing(true);
     setResult(null);
@@ -378,6 +406,42 @@ function ScanPage() {
                 </button>
               </div>
             )}
+
+            <div className="mt-4 rounded-2xl bg-white ring-1 ring-black/5 p-3 shadow-xs">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-600">
+                  Demo Chilli Leaves · 1-Tap Test (Works Offline)
+                </p>
+                <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  6 Dataset Samples
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DEMO_LEAF_SAMPLES.map((sample) => (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => void runDemoScan(sample.src)}
+                    className="group rounded-xl overflow-hidden bg-stone-50 ring-1 ring-black/10 hover:ring-chili-500 text-left transition active:scale-[0.97]"
+                  >
+                    <div className="relative aspect-square bg-stone-200 overflow-hidden">
+                      <img
+                        src={sample.src}
+                        alt={sample.label}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        loading="lazy"
+                      />
+                      <span className="absolute bottom-1 left-1 rounded-full bg-black/65 text-white text-[9px] font-semibold px-1.5 py-0.5 backdrop-blur-xs">
+                        {sample.badge}
+                      </span>
+                    </div>
+                    <p className="px-1.5 py-1 text-[10px] font-semibold text-stone-800 truncate">
+                      {sample.label}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <input ref={galleryRef} type="file" accept="image/*" hidden onChange={onFile} />
           </div>
